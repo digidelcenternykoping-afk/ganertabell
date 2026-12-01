@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robotbyggaren – gångertabeller</title>
+<style>
+  :root { color-scheme:light; --bg:#f3f6fb; --ink:#1d2433; --muted:#5b6578; --card:#fff; --accent:#2f6fde; --ok:#1f9d55; --bad:#d64545; }
+  * { box-sizing:border-box; min-width:0; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width:960px; margin:0 auto; padding:16px; }
+  h1 { font-size:1.8rem; margin:8px 0 4px; }
+  p.lead { color:var(--muted); margin:0 0 16px; }
+  .screen { display:none; } .screen.on { display:block; }
+  .grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; }
+  button { font:inherit; cursor:pointer; border:0; border-radius:12px; color:inherit; }
+  button:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+  .tbl { background:var(--card); padding:16px 8px; font-size:1.4rem; font-weight:700; box-shadow:0 1px 3px rgba(0,0,0,.12); position:relative; min-height:72px; }
+  .tbl:hover { outline:3px solid var(--accent); }
+  .tbl small { display:block; font-size:.75rem; font-weight:500; color:var(--muted); }
+  .tbl .st { position:absolute; top:4px; right:8px; font-size:.85rem; color:#e0a800; letter-spacing:1px; }
+  .modes { display:flex; gap:8px; margin:0 0 16px; flex-wrap:wrap; }
+  .mode { background:#dfe6f2; padding:12px 16px; text-align:left; min-height:44px; }
+  .mode b { display:block; font-size:1.1rem; } .mode span { font-size:.85rem; color:var(--muted); }
+  .mode.sel { background:var(--accent); color:#fff; } .mode.sel span { color:#e6eeff; }
+  .play { display:grid; grid-template-columns: minmax(0,1fr) 280px; gap:16px; align-items:start; }
+  @media (max-width:700px){ .play{ grid-template-columns:1fr; } }
+  .card { background:var(--card); border-radius:16px; padding:20px; box-shadow:0 1px 3px rgba(0,0,0,.12); }
+  .q { font-size:3rem; font-weight:800; text-align:center; margin:8px 0 20px; }
+  .opts { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .opt { background:#e8effc; font-size:2rem; font-weight:700; padding:18px 0; }
+  .opt:hover { background:#d6e3fa; }
+  .opt.right { background:var(--ok); color:#fff; } .opt.wrong { background:var(--bad); color:#fff; }
+  .typed { font-size:2.4rem; font-weight:800; text-align:center; background:#e8effc; border-radius:12px; padding:10px; min-height:66px; margin-bottom:12px; letter-spacing:2px; }
+  .typed.right { background:var(--ok); color:#fff; } .typed.wrong { background:var(--bad); color:#fff; }
+  .numpad { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .numpad button { background:#dfe6f2; font-size:1.6rem; font-weight:700; padding:12px 0; min-height:52px; }
+  .numpad .ok { background:var(--ok); color:#fff; }
+  .bar { height:14px; background:#e3e8f0; border-radius:8px; overflow:hidden; margin:12px 0 4px; }
+  .bar > div { height:100%; background:var(--accent); width:0; transition:width .3s; }
+  .msg { min-height:1.6em; text-align:center; font-weight:600; margin-top:12px; }
+  .robotbox { text-align:center; }
+  .robotbox svg { width:100%; max-width:240px; }
+  .rname { font-weight:700; margin-top:6px; }
+  .part { opacity:0; transform:translateY(-14px); transition:opacity .4s, transform .4s; }
+  .part.on, .all .part { opacity:1; transform:none; }
+  .row { display:flex; gap:10px; justify-content:space-between; align-items:center; flex-wrap:wrap; }
+  .btn { background:var(--accent); color:#fff; padding:12px 18px; font-weight:700; min-height:44px; }
+  .btn.ghost { background:#dfe6f2; color:var(--ink); }
+  .gal { display:grid; grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); gap:10px; }
+  .gcard { background:var(--card); border-radius:14px; padding:10px; text-align:center; box-shadow:0 1px 3px rgba(0,0,0,.12); }
+  .gcard svg { width:100%; max-width:110px; }
+  .gcard.locked svg { filter:brightness(0); opacity:.18; }
+  .gcard b { display:block; font-size:.95rem; } .gcard .btn { padding:6px 12px; min-height:36px; margin-top:6px; font-size:.9rem; }
+  .tracks { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 10px; }
+  .trk { background:#dfe6f2; padding:8px 12px; font-weight:700; min-height:40px; font-size:.95rem; }
+  .trk small { display:block; font-weight:500; font-size:.75rem; color:var(--muted); }
+  .trk.sel { background:var(--accent); color:#fff; } .trk.sel small { color:#e6eeff; }
+  .stage { position:relative; height:min(64vh,560px); min-height:320px; border-radius:16px; overflow:hidden; background:#9fd3f5; }
+  .stage canvas { position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; }
+  .hud { position:absolute; top:10px; left:12px; right:12px; display:flex; justify-content:space-between; font-weight:800; font-size:1.2rem; color:#fff; text-shadow:0 1px 3px rgba(0,0,0,.6); pointer-events:none; }
+  .banner { position:absolute; left:50%; top:22%; transform:translateX(-50%); background:rgba(255,255,255,.95); padding:14px 20px; border-radius:14px; text-align:center; font-weight:700; display:none; max-width:90%; }
+  .banner.on { display:block; }
+  .flash { position:absolute; left:50%; bottom:16px; transform:translateX(-50%); color:#fff; font-weight:800; font-size:1.3rem; text-shadow:0 1px 3px rgba(0,0,0,.7); pointer-events:none; }
+  .pad { display:grid; grid-template-columns:repeat(3,64px); grid-template-rows:repeat(2,64px); gap:6px; justify-content:center; margin-top:12px; }
+  .pad button { background:#dfe6f2; font-size:1.6rem; user-select:none; -webkit-user-select:none; }
+  .shake { animation:shake .35s; }
+  @keyframes shake { 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)} }
+  @media (prefers-reduced-motion:reduce){ .part{transition:none} .shake{animation:none} }
+</style>
+</head>
+<body>
+<main>
+
+<!-- Startskärm -->
+<section id="start" class="screen on">
+  <div class="row"><h1>Robotbyggaren 🤖</h1><button class="btn ghost" onclick="openGallery()" id="galbtn">Mina robotar</button></div>
+  <p class="lead">Välj läge och gångertabell. Varje rätt svar ger en ny del till en robot. Klarar du hela tabellen blir roboten din och du får köra den i 3D-banan! Det finns 30 robotar att samla.</p>
+  <div class="modes">
+    <button class="mode" data-m="l" onclick="setMode('l')"><b>Lätt</b><span>Välj bland 4 svar</span></button>
+    <button class="mode" data-m="s" onclick="setMode('s')"><b>Svårt</b><span>Skriv svaret själv</span></button>
+  </div>
+  <div class="grid" id="tables"></div>
+  <p class="lead" style="margin-top:16px">★ = klar på Lätt, ★★ = klar på både Lätt och Svårt.</p>
+</section>
+
+<!-- Frågor -->
+<section id="quiz" class="screen">
+  <div class="row"><h1 id="qtitle">Tvåans tabell</h1><button class="btn ghost" onclick="goStart()">Byt tabell</button></div>
+  <div class="play">
+    <div class="card" id="qcard">
+      <div class="q" id="question">2 × 3 = ?</div>
+      <div id="answerArea"></div>
+      <div class="bar"><div id="prog"></div></div>
+      <div class="row" style="color:var(--muted)"><span id="count">0 av 10 delar</span><span id="streak"></span></div>
+      <div class="msg" id="msg"></div>
+    </div>
+    <div class="card robotbox">
+      <div id="robot"></div>
+      <div class="rname" id="rname"></div>
+    </div>
+  </div>
+</section>
+
+<!-- Samling -->
+<section id="gallery" class="screen">
+  <div class="row"><h1>Mina robotar <span id="galcount"></span></h1><button class="btn ghost" onclick="goStart()">Till start</button></div>
+  <p class="lead">Bygg fler robotar genom att klara gångertabeller. Klicka på Kör för att köra en robot i 3D-banan.</p>
+  <div class="gal" id="galgrid"></div>
+</section>
+
+<!-- 3D-bana -->
+<section id="course" class="screen">
+  <div class="row"><h1>Hinderbanan</h1><button class="btn ghost" onclick="goStart()">Till start</button></div>
+  <p class="lead">▲ kör framåt, ▼ backar, ◀ ▶ svänger (piltangenter eller WASD). Följ vägen till målet, samla stjärnor och akta dig för konerna! Det finns 10 banor, välj en nedan.</p>
+  <div class="tracks" id="tracks" aria-label="Välj bana"></div>
+  <div class="stage" id="stage">
+    <canvas id="cv3"></canvas>
+    <div class="hud"><span id="hudStars">⭐ 0/10</span><span id="hudTime">0,0 s</span></div>
+    <div class="flash" id="flash"></div>
+    <div class="banner" id="banner"></div>
+  </div>
+  <div class="pad">
+    <span></span><button data-k="up" aria-label="Framåt">▲</button><span></span>
+    <button data-k="left" aria-label="Vänster">◀</button><button data-k="down" aria-label="Bakåt">▼</button><button data-k="right" aria-label="Höger">▶</button>
+  </div>
+</section>
+
+</main>
+<script src="three.min.js"></script>
+<script>
+{
+const NAMES = ["","Ettans","Tvåans","Treans","Fyrans","Femmans","Sexans","Sjuans","Åttans","Nians","Tians"];
+const PAL = ["#e25d5d","#2f6fde","#1f9d55","#e08a1e","#8e44ad","#16a3b8","#d6457f","#7d8f1f","#c0392b","#3d5a80"];
+const ACC = ["#f2c94c","#ffffff","#7fe3ff","#ff9ff3","#a3e635","#fda4af","#fde68a","#93c5fd","#fdba74","#c4b5fd"];
+const RNAMES = ["Bultis","Kugge","Pling","Zappa","Mutter","Volt","Pixel","Skruv","Gnista","Robban","Tuta","Blixten","Krumelur","Dynamo","Klonk",
+  "Fjäder","Magnet","Turbo","Sladden","Chip","Bleep","Rulle","Nubbe","Spak","Glimt","Knapp","Ratta","Surr","Tjolle","Lödis"];
+
+/* 30 robotar: färg (3i mod 10) och kropp (i mod 3) gör varje kombination unik */
+const ROBOTS = RNAMES.map((name, i) => ({
+  id:i, name,
+  color: PAL[(i*3) % 10], accent: ACC[(i*7+3) % 10],
+  body: i % 3, head: Math.floor(i/3) % 3, eyes: (i + Math.floor(i/3)) % 3,
+  ant: Math.floor(i/2) % 3, loco: (i + 2*Math.floor(i/10)) % 3, arms: Math.floor(i/5) % 3,
+  chest: (2*i + 1) % 3, neck: Math.floor(i/4) % 2
+}));
+
+function load(k, d){ try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch(e){ return d; } }
+function save(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+
+let done = load("robotbyggaren-klara", []).map(x => typeof x === "number" ? "l"+x : x);
+let owned = load("robotbyggaren-robotar", []);
+let mode = load("robotbyggaren-lage", "l");
+let table = 2, queue = [], parts = 0, streak = 0, locked = false, robot = ROBOTS[0], typed = "";
+const $ = id => document.getElementById(id);
+
+function show(id){ document.querySelectorAll(".screen").forEach(s => s.classList.toggle("on", s.id === id)); }
+function goStart(){ stopCourse(); renderTables(); show("start"); }
+
+function setMode(m){ mode = m; save("robotbyggaren-lage", m);
+  document.querySelectorAll(".mode").forEach(b => b.classList.toggle("sel", b.dataset.m === m)); }
+
+function renderTables(){
+  setMode(mode);
+  $("galbtn").textContent = `Mina robotar (${owned.length}/30)`;
+  const g = $("tables"); g.innerHTML = "";
+  for (let n = 1; n <= 10; n++){
+    const b = document.createElement("button"); b.className = "tbl";
+    const st = (done.includes("l"+n) ? "★" : "") + (done.includes("s"+n) ? "★" : "");
+    b.innerHTML = `${n}<small>${NAMES[n].toLowerCase()} tabell</small><span class="st">${st}</span>`;
+    b.onclick = () => startTable(n); g.appendChild(b);
+  }
+}
+
+function shuffle(a){ for (let i = a.length-1; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; }
+
+function startTable(n){
+  table = n; parts = 0; streak = 0;
+  queue = shuffle([1,2,3,4,5,6,7,8,9,10]);
+  const fresh = ROBOTS.filter(r => !owned.includes(r.id));
+  robot = shuffle(fresh.length ? fresh : ROBOTS.slice())[0];
+  $("qtitle").textContent = NAMES[n] + " tabell · " + (mode === "l" ? "Lätt" : "Svårt");
+  $("robot").innerHTML = robotSVG(robot); $("rname").textContent = "Vem blir det?";
+  updateProgress(); nextQuestion(); show("quiz");
+}
+
+let lastPos = -1;
+function options(ans){
+  const set = new Set([ans]);
+  shuffle([ans+table, ans-table, ans+1, ans-1, ans+10, ans-10, ans+2]).forEach(v => { if (set.size < 4 && v > 0) set.add(v); });
+  while (set.size < 4) set.add(Math.floor(Math.random()*100)+1);
+  // Rätt svar hamnar aldrig på samma plats som i förra frågan
+  const others = shuffle([...set].filter(v => v !== ans));
+  const free = [0,1,2,3].filter(i => i !== lastPos);
+  lastPos = free[Math.floor(Math.random() * free.length)];
+  others.splice(lastPos, 0, ans);
+  return others;
+}
+
+function nextQuestion(){
+  locked = false; typed = "";
+  $("msg").textContent = "";
+  const k = queue[0], ans = table*k;
+  $("question").textContent = `${table} × ${k} = ?`;
+  const box = $("answerArea"); box.innerHTML = "";
+  if (mode === "l"){
+    const o = document.createElement("div"); o.className = "opts";
+    options(ans).forEach(v => { const b = document.createElement("button"); b.className = "opt"; b.textContent = v;
+      b.onclick = () => answer(v, ans, b); o.appendChild(b); });
+    box.appendChild(o);
+  } else {
+    box.innerHTML = `<div class="typed" id="typed" aria-live="polite">&nbsp;</div><div class="numpad">` +
+      [1,2,3,4,5,6,7,8,9].map(d => `<button data-d="${d}">${d}</button>`).join("") +
+      `<button data-d="del" aria-label="Sudda">⌫</button><button data-d="0">0</button><button data-d="ok" class="ok">OK</button></div>`;
+    box.querySelectorAll(".numpad button").forEach(b => b.onclick = () => press(b.dataset.d));
+  }
+}
+
+function press(d){
+  if (locked || mode !== "s") return;
+  const k = queue[0], ans = table*k;
+  if (d === "del") typed = typed.slice(0,-1);
+  else if (d === "ok"){ if (typed) answer(+typed, ans, $("typed")); return; }
+  else if (typed.length < 3) typed += d;
+  $("typed").innerHTML = typed || "&nbsp;";
+}
+
+addEventListener("keydown", e => {
+  if (!$("quiz").classList.contains("on") || mode !== "s") return;
+  if (/^[0-9]$/.test(e.key)) press(e.key);
+  else if (e.key === "Backspace") press("del");
+  else if (e.key === "Enter") press("ok");
+});
+
+function answer(v, ans, el){
+  if (locked) return; locked = true;
+  const msg = $("msg"), k = queue.shift();
+  if (v === ans){
+    el.classList.add("right"); parts++; streak++;
+    msg.style.color = "var(--ok)";
+    msg.textContent = ["Rätt!","Snyggt!","Bra jobbat!","Toppen!"][Math.floor(Math.random()*4)] + " Du fick en ny robotdel.";
+    const p = document.querySelector(`#robot .p${parts}`); if (p) p.classList.add("on");
+  } else {
+    el.classList.add("wrong"); streak = 0;
+    if (mode === "l") [...document.querySelectorAll(".opt")].find(b => +b.textContent === ans).classList.add("right");
+    msg.style.color = "var(--bad)";
+    msg.textContent = `Nästan! ${table} × ${k} = ${ans}. Den frågan kommer igen.`;
+    $("qcard").classList.add("shake"); setTimeout(() => $("qcard").classList.remove("shake"), 400);
+    queue.splice(Math.min(queue.length, 2 + Math.floor(Math.random()*2)), 0, k);
+  }
+  updateProgress();
+  setTimeout(() => { if (parts >= 10) finishTable(); else nextQuestion(); }, v === ans ? 900 : 2200);
+}
+
+function updateProgress(){
+  $("prog").style.width = (parts*10) + "%";
+  $("count").textContent = `${parts} av 10 delar`;
+  $("streak").textContent = streak >= 3 ? `🔥 ${streak} rätt i rad` : "";
+}
+
+function finishTable(){
+  const key = mode + table;
+  if (!done.includes(key)){ done.push(key); save("robotbyggaren-klara", done); }
+  const isNew = !owned.includes(robot.id);
+  if (isNew){ owned.push(robot.id); save("robotbyggaren-robotar", owned); }
+  $("rname").textContent = robot.name;
+  const msg = $("msg"); msg.style.color = "var(--ok)";
+  msg.innerHTML = `${isNew ? "Ny robot: " : "Du byggde "}<b></b>! 🎉 (${owned.length} av 30)<br><button class="btn" style="margin-top:10px">Kör i 3D-banan</button>`;
+  msg.querySelector("b").textContent = robot.name;
+  msg.querySelector("button").onclick = () => startCourse(robot.id);
+  $("answerArea").innerHTML = ""; $("question").textContent = "Klart!";
+}
+
+function openGallery(){
+  $("galcount").textContent = `(${owned.length}/30)`;
+  $("galgrid").innerHTML = ROBOTS.map(r => {
+    const has = owned.includes(r.id);
+    return `<div class="gcard ${has ? "" : "locked"}"><div class="all">${robotSVG(r)}</div><b>${has ? r.name : "???"}</b>` +
+      (has ? `<button class="btn" data-id="${r.id}">Kör</button>` : "") + `</div>`;
+  }).join("");
+  $("galgrid").querySelectorAll("button").forEach(b => b.onclick = () => startCourse(+b.dataset.id));
+  show("gallery");
+}
+
+/* Robot i SVG: 10 delar som visas en i taget */
+function robotSVG(r){
+  const c = r.color, a = r.accent, g = "#7b8494", d = "#4a505c";
+  const loco = [
+    `<rect x="40" y="222" width="120" height="26" rx="13" fill="#444"/><circle cx="58" cy="235" r="8" fill="#999"/><circle cx="100" cy="235" r="8" fill="#999"/><circle cx="142" cy="235" r="8" fill="#999"/>`,
+    `<circle cx="66" cy="230" r="22" fill="#333"/><circle cx="66" cy="230" r="9" fill="${a}"/><circle cx="134" cy="230" r="22" fill="#333"/><circle cx="134" cy="230" r="9" fill="${a}"/>`,
+    `<rect x="48" y="238" width="44" height="14" rx="7" fill="${d}"/><rect x="108" y="238" width="44" height="14" rx="7" fill="${d}"/>`
+  ][r.loco];
+  const legs = r.loco === 2
+    ? `<rect x="62" y="190" width="18" height="50" fill="${g}"/><rect x="120" y="190" width="18" height="50" fill="${g}"/>`
+    : `<rect x="62" y="190" width="18" height="${r.loco ? 22 : 34}" fill="${g}"/><rect x="120" y="190" width="18" height="${r.loco ? 22 : 34}" fill="${g}"/>`;
+  const body = [
+    `<rect x="50" y="110" width="100" height="84" rx="12" fill="${c}"/>`,
+    `<ellipse cx="100" cy="152" rx="54" ry="44" fill="${c}"/>`,
+    `<path d="M44 110 H156 L140 196 H60 Z" fill="${c}"/>`
+  ][r.body];
+  const chest = [
+    `<rect x="70" y="128" width="60" height="40" rx="6" fill="#fff" opacity=".85"/><circle cx="86" cy="148" r="6" fill="#e25d5d"/><circle cx="100" cy="148" r="6" fill="#f2c94c"/><circle cx="114" cy="148" r="6" fill="#1f9d55"/>`,
+    `<circle cx="100" cy="150" r="22" fill="#fff" opacity=".9"/><line x1="100" y1="150" x2="114" y2="138" stroke="${d}" stroke-width="4" stroke-linecap="round"/><circle cx="100" cy="150" r="4" fill="${d}"/>`,
+    `<rect x="68" y="130" width="64" height="38" rx="6" fill="#1d2433"/><text x="100" y="157" text-anchor="middle" font-size="22" font-weight="700" fill="${a}" font-family="system-ui">×÷</text>`
+  ][r.chest];
+  const arm = side => {
+    const L = side < 0, x0 = L ? 22 : 152, xa = L ? 14 : 172, xh = L ? 21 : 179;
+    return [
+      `<rect x="${x0}" y="118" width="26" height="14" rx="7" fill="${g}"/><rect x="${xa}" y="118" width="14" height="56" rx="7" fill="${g}"/><circle cx="${xh}" cy="180" r="9" fill="${d}"/>`,
+      `<rect x="${x0}" y="118" width="26" height="14" rx="7" fill="${g}"/><rect x="${xa}" y="118" width="14" height="50" rx="7" fill="${g}"/><path d="M${xh-10} 166 l4 18 M${xh+10} 166 l-4 18" stroke="${d}" stroke-width="5" stroke-linecap="round"/>`,
+      `<rect x="${x0}" y="118" width="26" height="14" rx="7" fill="${g}"/><rect x="${xa}" y="76" width="14" height="56" rx="7" fill="${g}"/><circle cx="${xh}" cy="72" r="10" fill="${a}"/>`
+    ][r.arms];
+  };
+  const neck = r.neck ? `<polyline points="90,112 110,108 90,104 110,100 90,96" fill="none" stroke="${g}" stroke-width="5"/>` : `<rect x="88" y="96" width="24" height="16" fill="${g}"/>`;
+  const head = [
+    `<rect x="56" y="40" width="88" height="60" rx="14" fill="${c}"/><rect x="78" y="84" width="44" height="6" rx="3" fill="#333"/>`,
+    `<path d="M56 100 V74 A44 44 0 0 1 144 74 V100 Z" fill="${c}"/><path d="M84 88 q16 10 32 0" stroke="#333" stroke-width="5" fill="none" stroke-linecap="round"/>`,
+    `<rect x="38" y="46" width="124" height="54" rx="27" fill="${c}"/><rect x="82" y="86" width="36" height="6" rx="3" fill="#333"/>`
+  ][r.head];
+  const eyes = [
+    `<circle cx="82" cy="64" r="11" fill="#fff"/><circle cx="118" cy="64" r="11" fill="#fff"/><circle cx="84" cy="66" r="5" fill="#222"/><circle cx="120" cy="66" r="5" fill="#222"/>`,
+    `<circle cx="100" cy="66" r="16" fill="#fff"/><circle cx="102" cy="68" r="8" fill="#222"/><circle cx="105" cy="64" r="3" fill="#fff"/>`,
+    `<rect x="64" y="58" width="72" height="18" rx="9" fill="#7fe3ff"/><rect x="72" y="62" width="20" height="5" rx="2.5" fill="#fff" opacity=".8"/>`
+  ][r.eyes];
+  const ant = [
+    `<line x1="100" y1="42" x2="100" y2="16" stroke="#555" stroke-width="4"/><circle cx="100" cy="12" r="8" fill="${a}"/>`,
+    `<line x1="84" y1="44" x2="72" y2="18" stroke="#555" stroke-width="4"/><circle cx="71" cy="15" r="7" fill="${a}"/><line x1="116" y1="44" x2="128" y2="18" stroke="#555" stroke-width="4"/><circle cx="129" cy="15" r="7" fill="${a}"/>`,
+    `<line x1="100" y1="42" x2="100" y2="20" stroke="#555" stroke-width="4"/><ellipse cx="100" cy="18" rx="34" ry="5" fill="${a}"/><circle cx="100" cy="18" r="4" fill="#555"/>`
+  ][r.ant];
+  return `<svg viewBox="0 0 200 260" aria-label="Robot">
+    <g class="part p1">${loco}</g><g class="part p2">${legs}</g><g class="part p3">${body}</g><g class="part p4">${chest}</g>
+    <g class="part p5">${arm(-1)}</g><g class="part p6">${arm(1)}</g><g class="part p7">${neck}</g><g class="part p8">${head}</g>
+    <g class="part p9">${eyes}</g><g class="part p10">${ant}</g></svg>`;
+}
+
+/* ---------- 3D-banorna (three.js) ---------- */
+const circle = (cx, cz, r, a0, a1, n) => Array.from({ length:n }, (_, k) => { const a = (a0 + (a1 - a0) * k / (n - 1)) * Math.PI / 180; return [cx + Math.cos(a) * r, cz + Math.sin(a) * r]; });
+const TRACKS = [
+  { name:"Skogen",       theme:"forest", pts:[[0,0],[0,-40],[22,-72],[60,-80],[84,-56],[72,-22],[96,6],[134,2],[154,-30],[140,-70],[160,-104],[205,-110],[240,-86]] },
+  { name:"Öknen",        theme:"desert", pts:[[0,0],[0,-50],[30,-90],[80,-92],[100,-52],[140,-40],[172,-80],[222,-84],[250,-50]] },
+  { name:"Vinterland",   theme:"winter", pts:[[0,0],[0,-40],[42,-62],[4,-94],[44,-126],[4,-158],[44,-190],[46,-232]] },
+  { name:"Stranden",     theme:"beach",  pts:[[0,0],[0,-30],[30,-62],[72,-62],[102,-30],[132,2],[172,2],[202,-30],[204,-84]] },
+  { name:"Staden",       theme:"city",   pts:[[0,0],[0,-58],[12,-70],[58,-70],[70,-82],[70,-128],[82,-140],[140,-140],[152,-128],[152,-60],[164,-48],[214,-48]] },
+  { name:"Godislandet",  theme:"candy",  pts:[[0,0],[0,-50],[30,-82],[82,-82],[114,-50],[110,-6],[140,20],[180,10],[196,-30],[180,-70],[200,-110]] },
+  { name:"Månen",        theme:"moon",   pts:[[0,0],[20,-50],[0,-100],[30,-150],[90,-160],[130,-120],[120,-70],[160,-30],[214,-40]] },
+  { name:"Höstskogen",   theme:"autumn", pts:[[0,0],[-30,-40],[-20,-90],[20,-112],[62,-90],[70,-40],[110,-20],[150,-50],[150,-100],[192,-122]] },
+  { name:"Vulkanen",     theme:"volcano",pts:circle(90, -90, 78, 90, 380, 11) },
+  { name:"Natten",       theme:"night",  pts:[[0,0],[0,-45],[-35,-80],[-10,-120],[40,-122],[60,-162],[112,-162],[122,-112],[172,-100]] }
+];
+const THEMES = {
+  forest: { sky:0x9fd3f5, ground:0x7cc46a, road:0x5b6068, edge:0xd64545, line:0xf2c94c, fog:[70,220], hemi:[0xe8f4ff,0x4f7a3a,1.6], sun:[0xfff3dd,2.6] },
+  desert: { sky:0xf6dcae, ground:0xe5c07b, road:0x6b5a49, edge:0xffffff, line:0xffffff, fog:[60,230], hemi:[0xfff1d6,0xb08850,1.7], sun:[0xfff0cc,2.8] },
+  winter: { sky:0xcfe3f5, ground:0xf2f6fb, road:0x6b7280, edge:0x2f6fde, line:0xffffff, fog:[50,190], hemi:[0xffffff,0xa8b8cc,1.6], sun:[0xffffff,2.2] },
+  beach:  { sky:0x8fd8ff, ground:0xf1dca0, road:0x5f6670, edge:0xffffff, line:0xf2c94c, fog:[80,260], hemi:[0xe8f8ff,0xc8b078,1.7], sun:[0xfff6e0,2.8] },
+  city:   { sky:0xb9d3ea, ground:0x9aa3ad, road:0x3d4148, edge:0xffffff, line:0xffffff, fog:[60,210], hemi:[0xeef4ff,0x6b7280,1.5], sun:[0xfff3dd,2.4] },
+  candy:  { sky:0xffd9ef, ground:0xf9c5dc, road:0xa98be8, edge:0xffffff, line:0xffe066, fog:[60,210], hemi:[0xfff0fa,0xd08aa8,1.7], sun:[0xfff5ff,2.4] },
+  moon:   { sky:0x0b1026, ground:0xa3a3a8, road:0x5c5c66, edge:0xf2c94c, line:0xffffff, fog:null,     hemi:[0xc8d2ff,0x3a3a44,1.0], sun:[0xffffff,2.6], stars:true },
+  autumn: { sky:0xbfd8ec, ground:0xa7b25c, road:0x5b6068, edge:0xe08a1e, line:0xffffff, fog:[60,210], hemi:[0xfff0dc,0x7a6a3a,1.6], sun:[0xffd9a8,2.4] },
+  volcano:{ sky:0xe8a070, ground:0x4a3a33, road:0x2e2a2a, edge:0xff7a1a, line:0xffd166, fog:[50,200], hemi:[0xffd2b0,0x3a2020,1.3], sun:[0xffb070,2.4] },
+  night:  { sky:0x14213d, ground:0x2f5a34, road:0x454a52, edge:0xffffff, line:0xf2c94c, fog:[40,170], hemi:[0x6a7fb5,0x1a2a1a,0.7], sun:[0xaec6ff,0.9], stars:true }
+};
+
+const keys = {};
+let G = null, raf = null, last = 0, trackIdx = 0;
+
+function renderTrackPicker(){
+  $("tracks").innerHTML = TRACKS.map((t, i) => { const best = load("robotbyggaren-bast-" + i, null);
+    return `<button class="trk ${i === trackIdx ? "sel" : ""}" data-i="${i}">${t.name}${best != null ? `<small>${best.toFixed(1).replace(".", ",")} s</small>` : ""}</button>`; }).join("");
+  $("tracks").querySelectorAll("button").forEach(b => b.onclick = () => { trackIdx = +b.dataset.i; buildTrack(trackIdx); resetCourse(G.bot.robot); renderTrackPicker(); });
+}
+
+function startCourse(id){
+  show("course");
+  if (typeof THREE === "undefined"){ $("banner").textContent = "3D-banan kunde inte laddas på den här enheten."; $("banner").classList.add("on"); return; }
+  if (!G) initThree();
+  const lastT = load("robotbyggaren-senaste-bana", -1);
+  do { trackIdx = Math.floor(Math.random() * TRACKS.length); } while (trackIdx === lastT);
+  buildTrack(trackIdx);
+  resetCourse(ROBOTS[id]);
+  renderTrackPicker(); resize();
+  if (!raf){ last = performance.now(); raf = requestAnimationFrame(loop); }
+}
+function stopCourse(){ if (raf) cancelAnimationFrame(raf); raf = null; for (const k in keys) keys[k] = false; }
+
+function rng(seed){ return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
+
+function initThree(){
+  const T = THREE;
+  const renderer = new T.WebGLRenderer({ canvas:$("cv3"), antialias:true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
+  const scene = new T.Scene();
+  const camera = new T.PerspectiveCamera(60, 16/9, 0.1, 900);
+  const hemi = new T.HemisphereLight(0xffffff, 0x444444, 1.5); scene.add(hemi);
+  const sun = new T.DirectionalLight(0xffffff, 2.5);
+  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left:-60, right:60, top:60, bottom:-60, near:1, far:250 });
+  scene.add(sun, sun.target);
+  G = { T, renderer, scene, camera, hemi, sun, world:null, bot:null, mesh:null, W:9 };
+  new ResizeObserver(resize).observe($("stage"));
+}
+
+function buildTrack(ti){
+  save("robotbyggaren-senaste-bana", ti);
+  const T = G.T, { scene, W } = G, tr = TRACKS[ti], th = THEMES[tr.theme];
+  if (G.world){ scene.remove(G.world); G.world.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+  const world = new T.Group(); scene.add(world); G.world = world;
+  scene.background = new T.Color(th.sky);
+  scene.fog = th.fog ? new T.Fog(th.sky, th.fog[0], th.fog[1]) : null;
+  G.hemi.color.setHex(th.hemi[0]); G.hemi.groundColor.setHex(th.hemi[1]); G.hemi.intensity = th.hemi[2];
+  G.sun.color.setHex(th.sun[0]); G.sun.intensity = th.sun[1];
+
+  const mats = {}, lam = c => mats[c] || (mats[c] = new T.MeshLambertMaterial({ color:c }));
+  const glow = (c, i = 1) => new T.MeshStandardMaterial({ color:c, emissive:c, emissiveIntensity:i });
+  const put = (geo, mat, x, y, z, shadow = true) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = shadow; world.add(m); return m; };
+
+  // Vägen
+  const curve = new T.CatmullRomCurve3(tr.pts.map(([x, z]) => new T.Vector3(x, 0, z)));
+  const N = Math.round(curve.getLength() / 0.45);
+  const S = curve.getSpacedPoints(N), TAN = [];
+  for (let i = 0; i <= N; i++) TAN.push(curve.getTangentAt(i / N));
+  let minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9;
+  S.forEach(p => { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z); });
+  Object.assign(G, { S, TAN, N, box:{ minX, maxX, minZ, maxZ } });
+
+  const ground = new T.Mesh(new T.PlaneGeometry(1600, 1600), lam(th.ground));
+  ground.rotation.x = -Math.PI/2; ground.position.set((minX + maxX) / 2, 0, (minZ + maxZ) / 2); ground.receiveShadow = true; world.add(ground);
+
+  const ribbon = (inner, outer, y, color) => {
+    const pos = [], idx = [];
+    for (let i = 0; i <= N; i++){
+      const p = S[i], t = TAN[i], nx = -t.z, nz = t.x;
+      pos.push(p.x + nx*inner, y, p.z + nz*inner, p.x + nx*outer, y, p.z + nz*outer);
+      if (i < N){ const a = i*2; idx.push(a, a+1, a+2, a+1, a+3, a+2); }
+    }
+    const geo = new T.BufferGeometry();
+    geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+    const m = new T.Mesh(geo, new T.MeshLambertMaterial({ color, side:T.DoubleSide })); m.receiveShadow = true; world.add(m);
+  };
+  ribbon(-W/2, W/2, 0.02, th.road);
+  ribbon(W/2 - 0.45, W/2, 0.04, 0xffffff); ribbon(-W/2, -W/2 + 0.45, 0.04, 0xffffff);
+  ribbon(W/2, W/2 + 0.9, 0.03, th.edge); ribbon(-W/2 - 0.9, -W/2, 0.03, th.edge);
+  const dashGeo = new T.PlaneGeometry(0.35, 2.2);
+  for (let i = 4; i < N; i += 10){
+    const m = new T.Mesh(dashGeo, lam(th.line)); m.rotation.x = -Math.PI/2; m.rotation.z = -Math.atan2(TAN[i].x, TAN[i].z);
+    m.position.set(S[i].x, 0.05, S[i].z); world.add(m);
+  }
+
+  // Miljö
+  const R = rng(11 + ti * 101);
+  const roadDist = (x, z) => { let b = 1e9; for (let i = 0; i <= N; i += 3){ const dx = S[i].x - x, dz = S[i].z - z; b = Math.min(b, dx*dx + dz*dz); } return Math.sqrt(b); };
+  const spot = (minD = W + 3, maxD = 90) => { for (let k = 0; k < 30; k++){ const x = minX - 60 + R() * (maxX - minX + 120), z = minZ - 60 + R() * (maxZ - minZ + 120), d = roadDist(x, z); if (d > minD && d < maxD) return [x, z]; } return null; };
+  const many = (n, f, minD, maxD) => { for (let k = 0; k < n; k++){ const p = spot(minD, maxD); if (p) f(p[0], p[1], k); } };
+  const pine = (x, z, leaf, snow) => { const h = 2 + R()*2; put(new T.CylinderGeometry(0.25, 0.35, h, 8), lam(0x8d6e63), x, h/2, z);
+    const s = 1.4 + R(); put(new T.ConeGeometry(s, 3.5 + R()*2, 10), lam(leaf), x, h + 1.6, z);
+    if (snow) put(new T.ConeGeometry(s*0.55, 1.6, 10), lam(0xffffff), x, h + 3.2, z); };
+  const roundTree = (x, z, c) => { const h = 2 + R()*1.5; put(new T.CylinderGeometry(0.25, 0.35, h, 8), lam(0x7a5236), x, h/2, z);
+    put(new T.SphereGeometry(1.6 + R()*0.8, 14, 10), lam(c), x, h + 1.4, z); };
+  const rock = (x, z, c, s = 1) => { const m = put(new T.DodecahedronGeometry((0.6 + R()*1.2) * s), lam(c), x, 0.4 * s, z); m.rotation.set(R()*3, R()*3, 0); };
+  const hills = c => { for (let n = 0; n < 14; n++){ const a = n / 14 * Math.PI * 2, rx = (maxX - minX) / 2 + 170, rz = (maxZ - minZ) / 2 + 170;
+    const h = new T.Mesh(new T.SphereGeometry(30 + R()*30, 20, 12), lam(c[n % c.length])); h.position.set((minX + maxX)/2 + Math.cos(a)*rx, -12, (minZ + maxZ)/2 + Math.sin(a)*rz); h.scale.y = 0.6; world.add(h); } };
+  const skyStars = () => { const p = []; for (let k = 0; k < 900; k++){ const a = R() * Math.PI * 2, e = 0.1 + R() * 1.3, r = 600;
+    p.push((minX + maxX)/2 + Math.cos(a) * Math.cos(e) * r, Math.sin(e) * r, (minZ + maxZ)/2 + Math.sin(a) * Math.cos(e) * r); }
+    const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(p, 3));
+    world.add(new T.Points(g, new T.PointsMaterial({ color:0xffffff, size:2.2, sizeAttenuation:false, fog:false }))); };
+
+  const t = tr.theme;
+  if (t === "forest"){ many(200, (x, z, k) => pine(x, z, [0x2e7d32, 0x388e3c, 0x1b5e20][k % 3])); many(40, (x, z) => rock(x, z, 0x9aa0a6)); hills([0x6fae5c, 0x5f9e4e]); }
+  if (t === "desert"){
+    many(70, (x, z) => { const h = 3 + R()*3, c = lam(0x4e9a51); put(new T.CylinderGeometry(0.45, 0.5, h, 10), c, x, h/2, z);
+      for (const s of [-1, 1]) if (R() < 0.8){ const y = 1.2 + R()*h*0.4; put(new T.CylinderGeometry(0.28, 0.28, 0.9, 8), c, x + s*0.7, y, z).rotation.z = Math.PI/2; put(new T.CylinderGeometry(0.28, 0.28, 1.4, 8), c, x + s*1.1, y + 0.6, z); } });
+    many(60, (x, z) => rock(x, z, [0xc97b4a, 0xb5653a][Math.floor(R()*2)], 1.6)); hills([0xd9a45f, 0xc98f4b]);
+  }
+  if (t === "winter"){
+    many(170, (x, z, k) => pine(x, z, [0x2e6b3a, 0x245c32][k % 2], true));
+    many(14, (x, z) => { put(new T.SphereGeometry(0.9, 16, 12), lam(0xffffff), x, 0.8, z); put(new T.SphereGeometry(0.65, 16, 12), lam(0xffffff), x, 2.0, z); put(new T.SphereGeometry(0.45, 16, 12), lam(0xffffff), x, 2.9, z);
+      put(new T.ConeGeometry(0.1, 0.5, 8), lam(0xf57c00), x, 2.9, z + 0.55).rotation.x = Math.PI/2; put(new T.CylinderGeometry(0.35, 0.35, 0.5, 12), lam(0x222222), x, 3.4, z); });
+    hills([0xffffff, 0xe6eef7]);
+  }
+  if (t === "beach"){
+    const water = new T.Mesh(new T.PlaneGeometry(1600, 600), new T.MeshLambertMaterial({ color:0x2f9fd8 })); water.rotation.x = -Math.PI/2; water.position.set((minX + maxX)/2, 0.06, maxZ + 340); world.add(water);
+    many(60, (x, z) => { if (z > maxZ + 35) return; const h = 5 + R()*2, lean = (R() - 0.5) * 0.5; const tr = put(new T.CylinderGeometry(0.22, 0.32, h, 8), lam(0x9c7a4f), x, h/2, z); tr.rotation.z = lean;
+      const tx = x - Math.sin(lean) * h / 2 * 2 * 0.5, ty = h - 0.1; for (let k = 0; k < 6; k++){ const l = put(new T.BoxGeometry(3, 0.08, 0.6), lam(0x2e9d4a), tx, ty, z); l.rotation.y = k / 6 * Math.PI * 2; l.rotation.z = -0.35; l.translateX(1.3); } });
+    many(16, (x, z) => { put(new T.CylinderGeometry(0.06, 0.06, 2.6, 6), lam(0xdddddd), x, 1.3, z); put(new T.ConeGeometry(1.6, 0.8, 12), lam([0xe25d5d, 0x2f6fde, 0xf2c94c][Math.floor(R()*3)]), x, 2.7, z); }, W + 3, 40);
+    hills([0x9bd26e, 0x86c35e]);
+  }
+  if (t === "city"){
+    many(120, (x, z) => { const w = 5 + R()*6, d = 5 + R()*6, h = 6 + R()*26; const b = put(new T.BoxGeometry(w, h, d), lam([0xd7dde5, 0xc9b79c, 0x9fb3c8, 0xe6c3a6, 0xb8c4b0][Math.floor(R()*5)]), x, h/2, z); b.receiveShadow = true;
+      put(new T.BoxGeometry(w*0.7, 0.4, d*0.7), lam(0x666b73), x, h + 0.2, z); }, W + 9, 80);
+    for (let i = 20; i < N; i += 45) for (const s of [-1, 1]){ const p = S[i], tn = TAN[i], x = p.x - tn.z * s * (W/2 + 2.2), z = p.z + tn.x * s * (W/2 + 2.2);
+      put(new T.CylinderGeometry(0.1, 0.12, 5, 8), lam(0x3a3f48), x, 2.5, z); put(new T.SphereGeometry(0.35, 10, 8), glow(0xfff2b3, 0.6), x, 5.1, z); }
+  }
+  if (t === "candy"){
+    const cc = [0xff6fa8, 0x7ad3ff, 0xffd166, 0x9b6bff, 0x6ee7b7, 0xff9f68];
+    many(80, (x, z) => { const h = 3 + R()*3; put(new T.CylinderGeometry(0.15, 0.15, h, 8), lam(0xffffff), x, h/2, z); const c = put(new T.CylinderGeometry(1.4, 1.4, 0.35, 20), lam(cc[Math.floor(R()*6)]), x, h + 1.2, z); c.rotation.x = Math.PI/2; c.rotation.z = R() * 3; });
+    many(70, (x, z) => { const r = 0.8 + R()*1.2; put(new T.SphereGeometry(r, 16, 10, 0, Math.PI*2, 0, Math.PI/2), lam(cc[Math.floor(R()*6)]), x, 0, z); });
+    hills([0xffb3d9, 0xc8a8ff, 0xa8e6ff]);
+  }
+  if (t === "moon"){
+    skyStars();
+    put(new T.SphereGeometry(40, 32, 20), new T.MeshBasicMaterial({ color:0x3b82f6, fog:false }), maxX + 260, 160, minZ - 300, false);
+    many(60, (x, z) => { const r = 2 + R()*5; const ring = put(new T.TorusGeometry(r, r*0.22, 8, 24), lam(0x8d8d94), x, 0, z, false); ring.rotation.x = Math.PI/2; ring.scale.z = 0.5;
+      const pit = put(new T.CircleGeometry(r, 24), lam(0x7d7d84), x, 0.05, z, false); pit.rotation.x = -Math.PI/2; });
+    many(40, (x, z) => rock(x, z, 0x8a8a90)); hills([0x8f8f96, 0x9c9ca3]);
+  }
+  if (t === "autumn"){ many(160, (x, z) => roundTree(x, z, [0xe8762b, 0xd94f30, 0xf2b134, 0xb5651d][Math.floor(R()*4)]));
+    many(40, (x, z) => { const m = put(new T.SphereGeometry(1, 12, 8, 0, Math.PI*2, 0, Math.PI/2), lam([0xe8762b, 0xd94f30][Math.floor(R()*2)]), x, 0, z, false); m.scale.y = 0.4; }); hills([0x9aa652, 0xb38b3e]); }
+  if (t === "volcano"){
+    const cx = (minX + maxX)/2, cz = (minZ + maxZ)/2;
+    put(new T.CylinderGeometry(10, 42, 40, 32), lam(0x3b2b25), cx, 20, cz);
+    put(new T.CylinderGeometry(9, 9, 1, 32), glow(0xff5a1a, 1.2), cx, 40.2, cz, false);
+    many(30, (x, z) => { const p = put(new T.CircleGeometry(2 + R()*3, 20), glow(0xff6a1a, 0.9), x, 0.05, z, false); p.rotation.x = -Math.PI/2; }, W + 6, 90);
+    many(70, (x, z) => rock(x, z, [0x2a2220, 0x4a3a33][Math.floor(R()*2)], 1.4)); hills([0x5a4038, 0x4a352f]);
+  }
+  if (t === "night"){
+    skyStars();
+    put(new T.SphereGeometry(14, 24, 16), new T.MeshBasicMaterial({ color:0xfff7d6, fog:false }), maxX + 120, 140, minZ - 200, false);
+    many(150, (x, z, k) => pine(x, z, [0x1f4d2a, 0x173d21][k % 2]));
+    for (let i = 15; i < N; i += 32){ const s = (i / 32) % 2 ? 1 : -1, p = S[i], tn = TAN[i], x = p.x - tn.z * s * (W/2 + 2), z = p.z + tn.x * s * (W/2 + 2);
+      put(new T.CylinderGeometry(0.1, 0.12, 4.5, 8), lam(0x2a2f38), x, 2.25, z); put(new T.SphereGeometry(0.4, 12, 8), glow(0xffe08a, 1.5), x, 4.6, z, false);
+      const pool = put(new T.CircleGeometry(3, 20), new T.MeshBasicMaterial({ color:0xffe08a, transparent:true, opacity:0.18 }), x, 0.06, z, false); pool.rotation.x = -Math.PI/2; }
+    hills([0x23452a, 0x1c3a23]);
+  }
+
+  // Portar
+  const tex = draw => { const c = document.createElement("canvas"); c.width = 512; c.height = 64; draw(c.getContext("2d")); const tx = new T.CanvasTexture(c); tx.colorSpace = T.SRGBColorSpace; return tx; };
+  const gate = (i, color, label) => {
+    const p = S[i], tn = TAN[i], nx = -tn.z, nz = tn.x, g = new T.Group(), mat = lam(color);
+    for (const s of [-1, 1]){ const post = new T.Mesh(new T.BoxGeometry(0.8, 8, 0.8), mat); post.position.set(nx*s*(W/2+3.5), 4, nz*s*(W/2+3.5)); post.castShadow = true; g.add(post); }
+    const top = new T.Mesh(new T.BoxGeometry(W + 7.8, 1.6, 0.6), label ? new T.MeshBasicMaterial({ map:label }) : mat);
+    top.position.y = 8; top.rotation.y = Math.atan2(nx, nz) - Math.PI/2; top.castShadow = true; g.add(top);
+    g.position.set(p.x, 0, p.z); world.add(g);
+  };
+  const goalTex = tex(x => { for (let i = 0; i < 32; i++) for (let j = 0; j < 4; j++){ x.fillStyle = (i + j) % 2 ? "#111" : "#fff"; x.fillRect(i*16, j*16, 16, 16); }
+    x.fillStyle = "#e25d5d"; x.fillRect(176, 8, 160, 48); x.fillStyle = "#fff"; x.font = "bold 36px system-ui"; x.textAlign = "center"; x.fillText("MÅL", 256, 46); });
+  const startTex = tex(x => { x.fillStyle = "#2f6fde"; x.fillRect(0, 0, 512, 64); x.fillStyle = "#fff"; x.font = "bold 32px system-ui"; x.textAlign = "center"; x.fillText("START · " + tr.name.toUpperCase(), 256, 44); });
+  gate(6, 0x2f6fde, startTex); gate(Math.round(N*0.3), 0xf2c94c); gate(Math.round(N*0.55), 0x8e44ad); gate(Math.round(N*0.78), 0x16a3b8); gate(N - 8, 0xe25d5d, goalTex);
+
+  // Koner och stjärnor, utspridda längs vägen
+  const coneGeo = new T.ConeGeometry(0.55, 1.3, 16), ringGeo = new T.CylinderGeometry(0.36, 0.42, 0.22, 16);
+  const starShape = new T.Shape();
+  for (let k = 0; k < 10; k++){ const r = k % 2 ? 0.35 : 0.8, a = k / 10 * Math.PI * 2 + Math.PI/2; k ? starShape.lineTo(Math.cos(a)*r, Math.sin(a)*r) : starShape.moveTo(Math.cos(a)*r, Math.sin(a)*r); }
+  const starGeo = new T.ExtrudeGeometry(starShape, { depth:0.25, bevelEnabled:false }); starGeo.center();
+  const starMat = new T.MeshLambertMaterial({ color:0xffd54a, emissive:0x6b5200 });
+  const off = (i, o) => { const p = S[i], tn = TAN[i]; return [p.x - tn.z*o, p.z + tn.x*o]; };
+  G.cones = []; G.stars = [];
+  const nc = 15 + (ti % 4) * 2;
+  for (let k = 0; k < nc; k++){
+    const i = Math.round(N * (0.08 + 0.86 * (k + 0.5) / nc) + (R() - 0.5) * 12);
+    const [x, z] = off(i, [-2.4, 2.2, 0, -1.2, 2.6, 1][Math.floor(R()*6)]);
+    const g = new T.Group(); const c = new T.Mesh(coneGeo, lam(0xf57c00)); c.position.y = 0.65; const r = new T.Mesh(ringGeo, lam(0xffffff)); r.position.y = 0.7;
+    c.castShadow = true; g.add(c, r); g.position.set(x, 0, z); world.add(g); G.cones.push({ g, x, z, home:[x, z] });
+  }
+  for (let k = 0; k < 10; k++){
+    const i = Math.round(N * (0.05 + 0.88 * (k + 0.25) / 10));
+    const [x, z] = off(i, [0, 2.5, -2.5][Math.floor(R()*3)]);
+    const m = new T.Mesh(starGeo, starMat); m.position.set(x, 1.5, z); m.castShadow = true; world.add(m); G.stars.push({ m, x, z });
+  }
+}
+
+/* Närmaste punkt på vägen, sökt nära där roboten var senast (så man inte kan "hoppa" mellan vägbitar) */
+function nearLocal(x, z, from){
+  const a = Math.max(0, from - 60), b = Math.min(G.N, from + 120);
+  let best = 1e9, bi = from;
+  for (let i = a; i <= b; i++){ const dx = G.S[i].x - x, dz = G.S[i].z - z, d = dx*dx + dz*dz; if (d < best){ best = d; bi = i; } }
+  return { d:Math.sqrt(best), i:bi };
+}
+
+function resize(){
+  if (!G) return;
+  const st = $("stage"), w = st.clientWidth, h = st.clientHeight;
+  if (!w || !h) return;
+  G.renderer.setSize(w, h, false); G.camera.aspect = w / h; G.camera.updateProjectionMatrix();
+}
+
+/* Robot i 3D, byggd av samma egenskaper som SVG-roboten */
+function robotMesh(r){
+  const T = G.T, g = new T.Group(), spin = [];
+  const std = c => new T.MeshStandardMaterial({ color:c, roughness:0.5, metalness:0.2 });
+  const main = std(r.color), acc = new T.MeshStandardMaterial({ color:r.accent, emissive:r.accent, emissiveIntensity:0.35 }), metal = std(0x8a93a3), dark = std(0x3a3f48);
+  const add = (geo, mat, x, y, z, parent = g) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; };
+  // Framkomst
+  if (r.loco === 0){ add(new T.BoxGeometry(0.42, 0.5, 1.7), dark, -0.62, 0.25, 0); add(new T.BoxGeometry(0.42, 0.5, 1.7), dark, 0.62, 0.25, 0); }
+  if (r.loco === 1) for (const s of [-1, 1]){ const w = add(new T.CylinderGeometry(0.5, 0.5, 0.32, 20), dark, s*0.78, 0.5, 0); w.rotation.z = Math.PI/2; spin.push(w);
+    const hub = add(new T.CylinderGeometry(0.2, 0.2, 0.34, 12), acc, s*0.78, 0.5, 0); hub.rotation.z = Math.PI/2; }
+  if (r.loco === 2) for (const s of [-1, 1]){ add(new T.BoxGeometry(0.26, 0.7, 0.26), metal, s*0.35, 0.45, 0); add(new T.BoxGeometry(0.5, 0.18, 0.75), dark, s*0.35, 0.09, 0.1); }
+  const by = r.loco === 1 ? 1.25 : 1.15;
+  // Kropp
+  const body = [new T.BoxGeometry(1.3, 0.95, 0.95), new T.CylinderGeometry(0.66, 0.66, 0.95, 24), new T.CylinderGeometry(0.85, 0.58, 0.95, 4)][r.body];
+  const b = add(body, main, 0, by, 0); if (r.body === 2) b.rotation.y = Math.PI/4;
+  add(new T.BoxGeometry(0.55, 0.38, 0.08), acc, 0, by + 0.02, 0.5);
+  // Armar
+  for (const s of [-1, 1]){
+    const a = add(new T.BoxGeometry(0.2, 0.75, 0.2), metal, s*0.85, r.arms === 2 ? by + 0.55 : by - 0.1, 0);
+    add(new T.SphereGeometry(0.17, 12, 8), r.arms === 2 ? acc : dark, s*0.85, r.arms === 2 ? by + 1.0 : by - 0.55, 0);
+  }
+  // Hals och huvud
+  add(new T.CylinderGeometry(0.14, 0.14, 0.3, 10), metal, 0, by + 0.6, 0);
+  const hy = by + 1.05;
+  if (r.head === 0) add(new T.BoxGeometry(0.95, 0.65, 0.75), main, 0, hy, 0);
+  if (r.head === 1){ add(new T.SphereGeometry(0.5, 24, 12, 0, Math.PI*2, 0, Math.PI/2), main, 0, hy - 0.25, 0); add(new T.CylinderGeometry(0.5, 0.5, 0.25, 24), main, 0, hy - 0.37, 0); }
+  if (r.head === 2){ const h = add(new T.CapsuleGeometry(0.3, 0.7, 6, 16), main, 0, hy, 0); h.rotation.z = Math.PI/2; }
+  // Ögon (framåt = +z)
+  const ez = r.head === 0 ? 0.38 : 0.36, ey = hy + (r.head === 1 ? -0.1 : 0.03);
+  const white = std(0xffffff), black = std(0x111111);
+  if (r.eyes === 0) for (const s of [-1, 1]){ add(new T.SphereGeometry(0.12, 12, 8), white, s*0.2, ey, ez); add(new T.SphereGeometry(0.06, 8, 6), black, s*0.2, ey, ez + 0.1); }
+  if (r.eyes === 1){ add(new T.SphereGeometry(0.18, 16, 10), white, 0, ey, ez); add(new T.SphereGeometry(0.09, 10, 8), black, 0, ey, ez + 0.14); }
+  if (r.eyes === 2) add(new T.BoxGeometry(0.7, 0.16, 0.08), new T.MeshStandardMaterial({ color:0x7fe3ff, emissive:0x2bb6e0, emissiveIntensity:0.8 }), 0, ey, ez + 0.02);
+  // Antenn
+  const top = hy + (r.head === 1 ? 0.25 : 0.32);
+  if (r.ant === 0){ add(new T.CylinderGeometry(0.03, 0.03, 0.5), dark, 0, top + 0.25, 0); add(new T.SphereGeometry(0.12, 12, 8), acc, 0, top + 0.55, 0); }
+  if (r.ant === 1) for (const s of [-1, 1]){ const st = add(new T.CylinderGeometry(0.03, 0.03, 0.5), dark, s*0.18, top + 0.22, 0); st.rotation.z = -s*0.4; add(new T.SphereGeometry(0.1, 10, 8), acc, s*0.3, top + 0.48, 0); }
+  if (r.ant === 2){ add(new T.CylinderGeometry(0.03, 0.03, 0.4), dark, 0, top + 0.2, 0); const p = add(new T.BoxGeometry(1.2, 0.04, 0.14), acc, 0, top + 0.42, 0); spin.push(p); p.userData.prop = true; }
+  return { g, spin };
+}
+
+function resetCourse(r){
+  const { scene, S, TAN } = G;
+  if (G.mesh) scene.remove(G.mesh.g);
+  G.mesh = robotMesh(r); scene.add(G.mesh.g);
+  const h = Math.atan2(TAN[2].x, TAN[2].z);
+  G.bot = { x:S[2].x, z:S[2].z, h, v:0, stars:0, bumps:0, t:0, won:false, prog:2, idx:2, robot:r };
+  G.cones.forEach(c => { c.x = c.home[0]; c.z = c.home[1]; c.g.position.set(c.x, 0, c.z); c.g.rotation.set(0, 0, 0); c.hit = false; });
+  G.stars.forEach(s => { s.m.visible = true; s.got = false; });
+  G.camera.position.set(S[2].x - Math.sin(h)*10, 6, S[2].z - Math.cos(h)*10);
+  $("banner").classList.remove("on"); $("flash").textContent = "";
+  hud();
+}
+
+function hud(){
+  const b = G.bot;
+  $("hudStars").textContent = `⭐ ${b.stars}/${G.stars.length}`;
+  $("hudTime").textContent = b.t.toFixed(1).replace(".", ",") + " s";
+}
+
+let flashT = 0;
+function flash(t){ $("flash").textContent = t; flashT = 1.6; }
+
+function loop(now){
+  raf = requestAnimationFrame(loop);
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const { bot:b, camera, W } = G;
+  const fwd = keys.up ? 1 : 0, back = keys.down ? 1 : 0, turn = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
+  const n = nearLocal(b.x, b.z, b.idx), onRoad = n.d < W/2 + 0.6;
+  if (!b.won){
+    b.t += dt;
+    const max = onRoad ? 20 : 9;
+    b.v += (fwd*26 - back*20) * dt;
+    if (!fwd && !back) b.v *= Math.pow(0.25, dt);
+    if (!onRoad && Math.abs(b.v) > max) b.v *= Math.pow(0.05, dt);
+    b.v = Math.max(-8, Math.min(20, b.v));
+    b.h += turn * dt * (1.4 + Math.min(1, Math.abs(b.v)/8)) * (b.v < -0.5 ? -1 : 1);
+    let nx = b.x + Math.sin(b.h) * b.v * dt, nz = b.z + Math.cos(b.h) * b.v * dt;
+    const nn = nearLocal(nx, nz, b.idx);
+    if (nn.d > W/2 + 14){ const p = G.S[nn.i]; nx += (p.x - nx) * 0.1; nz += (p.z - nz) * 0.1; b.v *= 0.5; flash("Håll dig nära vägen!"); }
+    b.x = nx; b.z = nz; b.idx = nn.i;
+    b.prog = Math.max(b.prog, n.i);
+    for (const c of G.cones){
+      if (!c.hit && Math.hypot(c.x - b.x, c.z - b.z) < 1.3){
+        c.hit = true; b.bumps++; b.v = -b.v * 0.35;
+        c.g.rotation.z = 1.4; c.g.rotation.y = b.h; c.x += Math.sin(b.h) * 1.2; c.z += Math.cos(b.h) * 1.2; c.g.position.set(c.x, 0.3, c.z);
+        flash("Bonk! En kon.");
+      }
+    }
+    for (const s of G.stars){
+      if (!s.got && Math.hypot(s.x - b.x, s.z - b.z) < 1.8){ s.got = true; s.m.visible = false; b.stars++; flash("⭐ Stjärna!"); }
+    }
+    if (n.i >= G.N - 10 && b.prog >= G.N - 10){
+      b.won = true; b.v = 0;
+      const key = "robotbyggaren-bast-" + trackIdx, best = load(key, null), better = best == null || b.t < best;
+      if (better) save(key, b.t);
+      const bn = $("banner");
+      bn.innerHTML = `<div style="font-size:1.5rem">I mål på ${TRACKS[trackIdx].name}! 🏁</div><div>${b.t.toFixed(1).replace(".", ",")} sekunder · ⭐ ${b.stars} av ${G.stars.length} · ${b.bumps} koner</div>` +
+        `<div style="color:var(--muted);font-size:.9rem">${better ? "Nytt rekord!" : "Rekord: " + best.toFixed(1).replace(".", ",") + " s"}</div>` +
+        `<div class="row" style="justify-content:center;margin-top:10px"><button class="btn" id="again">Kör igen</button><button class="btn ghost" id="newt">Ny tabell</button></div>`;
+      bn.classList.add("on");
+      $("again").onclick = () => resetCourse(b.robot); $("newt").onclick = goStart; renderTrackPicker();
+    }
+    hud();
+  }
+  // Rita robot och kamera
+  const m = G.mesh, bob = Math.abs(b.v) > 0.5 && b.robot.loco === 2 ? Math.abs(Math.sin(now / 90)) * 0.12 : 0;
+  m.g.position.set(b.x, bob, b.z); m.g.rotation.y = b.h;
+  m.spin.forEach(s => { if (s.userData.prop) s.rotation.y += dt * 12; else s.rotation.x += b.v * dt * 2; });
+  G.stars.forEach(s => s.m.rotation.y += dt * 2);
+  const sx = Math.sin(b.h), cz = Math.cos(b.h);
+  let want;
+  if (b.won){ const a = now / 2500; want = new G.T.Vector3(b.x + Math.sin(a)*6, 3, b.z + Math.cos(a)*6); }
+  else want = new G.T.Vector3(b.x - sx*9, 4.8, b.z - cz*9);
+  camera.position.lerp(want, 1 - Math.exp(-dt * 4));
+  camera.lookAt(b.won ? b.x : b.x + sx*4, 1.4, b.won ? b.z : b.z + cz*4);
+  G.sun.position.set(b.x + 40, 80, b.z + 30); G.sun.target.position.set(b.x, 0, b.z);
+  if (flashT > 0){ flashT -= dt; if (flashT <= 0) $("flash").textContent = ""; }
+  G.renderer.render(G.scene, camera);
+}
+
+const KMAP = { ArrowLeft:"left", ArrowRight:"right", ArrowUp:"up", ArrowDown:"down", a:"left", d:"right", w:"up", s:"down", A:"left", D:"right", W:"up", S:"down" };
+addEventListener("keydown", e => { if (KMAP[e.key] && raf){ keys[KMAP[e.key]] = true; e.preventDefault(); } });
+addEventListener("keyup", e => { if (KMAP[e.key]) keys[KMAP[e.key]] = false; });
+document.querySelectorAll(".pad button").forEach(b => {
+  const k = b.dataset.k, on = e => { e.preventDefault(); keys[k] = true; }, off = () => { keys[k] = false; };
+  b.addEventListener("pointerdown", on); b.addEventListener("pointerup", off);
+  b.addEventListener("pointerleave", off); b.addEventListener("pointercancel", off);
+  b.addEventListener("contextmenu", e => e.preventDefault());
+});
+
+window.setMode = setMode; window.goStart = goStart; window.openGallery = openGallery;
+window._test = { ROBOTS, TRACKS, startCourse, keys, get G(){ return G; }, nearLocal, buildTrack, resetCourse, robotSVG, setTrack(i){ trackIdx = i; buildTrack(i); resetCourse(G.bot.robot); renderTrackPicker(); } };
+renderTables();
+}
+</script>
+</body>
+</html>
