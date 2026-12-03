@@ -417,6 +417,9 @@ function buildTrack(ti){
 
   const mats = {}, lam = c => mats[c] || (mats[c] = new T.MeshLambertMaterial({ color:c }));
   const glow = (c, i = 1) => new T.MeshStandardMaterial({ color:c, emissive:c, emissiveIntensity:i });
+  // Fasta saker som roboten krockar med och fastnar mot: cirklar {x,z,r} och lådor {x,z,hw,hd}
+  const solids = []; G.solids = solids;
+  const solid = (x, z, r) => solids.push({ x, z, r }), solidBox = (x, z, hw, hd) => solids.push({ x, z, hw, hd });
   const put = (geo, mat, x, y, z, shadow = true) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = shadow; world.add(m); return m; };
 
   // Vägen
@@ -456,12 +459,12 @@ function buildTrack(ti){
   const roadDist = (x, z) => { let b = 1e9; for (let i = 0; i <= N; i += 3){ const dx = S[i].x - x, dz = S[i].z - z; b = Math.min(b, dx*dx + dz*dz); } return Math.sqrt(b); };
   const spot = (minD = W + 3, maxD = 90) => { for (let k = 0; k < 30; k++){ const x = minX - 60 + R() * (maxX - minX + 120), z = minZ - 60 + R() * (maxZ - minZ + 120), d = roadDist(x, z); if (d > minD && d < maxD) return [x, z]; } return null; };
   const many = (n, f, minD, maxD) => { for (let k = 0; k < n; k++){ const p = spot(minD, maxD); if (p) f(p[0], p[1], k); } };
-  const pine = (x, z, leaf, snow) => { const h = 2 + R()*2; put(new T.CylinderGeometry(0.25, 0.35, h, 8), lam(0x8d6e63), x, h/2, z);
+  const pine = (x, z, leaf, snow) => { solid(x, z, 0.8); const h = 2 + R()*2; put(new T.CylinderGeometry(0.25, 0.35, h, 8), lam(0x8d6e63), x, h/2, z);
     const s = 1.4 + R(); put(new T.ConeGeometry(s, 3.5 + R()*2, 10), lam(leaf), x, h + 1.6, z);
     if (snow) put(new T.ConeGeometry(s*0.55, 1.6, 10), lam(0xffffff), x, h + 3.2, z); };
-  const roundTree = (x, z, c) => { const h = 2 + R()*1.5; put(new T.CylinderGeometry(0.25, 0.35, h, 8), lam(0x7a5236), x, h/2, z);
+  const roundTree = (x, z, c) => { solid(x, z, 0.6); const h = 2 + R()*1.5; put(new T.CylinderGeometry(0.25, 0.35, h, 8), lam(0x7a5236), x, h/2, z);
     put(new T.SphereGeometry(1.6 + R()*0.8, 14, 10), lam(c), x, h + 1.4, z); };
-  const rock = (x, z, c, s = 1) => { const m = put(new T.DodecahedronGeometry((0.6 + R()*1.2) * s), lam(c), x, 0.4 * s, z); m.rotation.set(R()*3, R()*3, 0); };
+  const rock = (x, z, c, s = 1) => { const rr = (0.6 + R()*1.2) * s; solid(x, z, rr * 0.9); const m = put(new T.DodecahedronGeometry(rr), lam(c), x, 0.4 * s, z); m.rotation.set(R()*3, R()*3, 0); };
   const hills = c => { for (let n = 0; n < 14; n++){ const a = n / 14 * Math.PI * 2, rx = (maxX - minX) / 2 + 170, rz = (maxZ - minZ) / 2 + 170;
     const h = new T.Mesh(new T.SphereGeometry(30 + R()*30, 20, 12), lam(c[n % c.length])); h.position.set((minX + maxX)/2 + Math.cos(a)*rx, -12, (minZ + maxZ)/2 + Math.sin(a)*rz); h.scale.y = 0.6; world.add(h); } };
   const skyStars = () => { const p = []; for (let k = 0; k < 900; k++){ const a = R() * Math.PI * 2, e = 0.1 + R() * 1.3, r = 600;
@@ -472,39 +475,39 @@ function buildTrack(ti){
   const t = tr.theme;
   if (t === "forest"){ many(200, (x, z, k) => pine(x, z, [0x2e7d32, 0x388e3c, 0x1b5e20][k % 3])); many(40, (x, z) => rock(x, z, 0x9aa0a6)); hills([0x6fae5c, 0x5f9e4e]); }
   if (t === "desert"){
-    many(70, (x, z) => { const h = 3 + R()*3, c = lam(0x4e9a51); put(new T.CylinderGeometry(0.45, 0.5, h, 10), c, x, h/2, z);
+    many(70, (x, z) => { solid(x, z, 0.9); const h = 3 + R()*3, c = lam(0x4e9a51); put(new T.CylinderGeometry(0.45, 0.5, h, 10), c, x, h/2, z);
       for (const s of [-1, 1]) if (R() < 0.8){ const y = 1.2 + R()*h*0.4; put(new T.CylinderGeometry(0.28, 0.28, 0.9, 8), c, x + s*0.7, y, z).rotation.z = Math.PI/2; put(new T.CylinderGeometry(0.28, 0.28, 1.4, 8), c, x + s*1.1, y + 0.6, z); } });
     many(60, (x, z) => rock(x, z, [0xc97b4a, 0xb5653a][Math.floor(R()*2)], 1.6)); hills([0xd9a45f, 0xc98f4b]);
   }
   if (t === "winter"){
     many(170, (x, z, k) => pine(x, z, [0x2e6b3a, 0x245c32][k % 2], true));
-    many(14, (x, z) => { put(new T.SphereGeometry(0.9, 16, 12), lam(0xffffff), x, 0.8, z); put(new T.SphereGeometry(0.65, 16, 12), lam(0xffffff), x, 2.0, z); put(new T.SphereGeometry(0.45, 16, 12), lam(0xffffff), x, 2.9, z);
+    many(14, (x, z) => { solid(x, z, 0.9); put(new T.SphereGeometry(0.9, 16, 12), lam(0xffffff), x, 0.8, z); put(new T.SphereGeometry(0.65, 16, 12), lam(0xffffff), x, 2.0, z); put(new T.SphereGeometry(0.45, 16, 12), lam(0xffffff), x, 2.9, z);
       put(new T.ConeGeometry(0.1, 0.5, 8), lam(0xf57c00), x, 2.9, z + 0.55).rotation.x = Math.PI/2; put(new T.CylinderGeometry(0.35, 0.35, 0.5, 12), lam(0x222222), x, 3.4, z); });
     hills([0xffffff, 0xe6eef7]);
   }
   if (t === "beach"){
     const water = new T.Mesh(new T.PlaneGeometry(1600, 600), new T.MeshLambertMaterial({ color:0x2f9fd8 })); water.rotation.x = -Math.PI/2; water.position.set((minX + maxX)/2, 0.06, maxZ + 340); world.add(water);
-    many(60, (x, z) => { if (z > maxZ + 35) return; const h = 5 + R()*2, lean = (R() - 0.5) * 0.5; const tr = put(new T.CylinderGeometry(0.22, 0.32, h, 8), lam(0x9c7a4f), x, h/2, z); tr.rotation.z = lean;
+    many(60, (x, z) => { if (z > maxZ + 35) return; solid(x, z, 0.5); const h = 5 + R()*2, lean = (R() - 0.5) * 0.5; const tr = put(new T.CylinderGeometry(0.22, 0.32, h, 8), lam(0x9c7a4f), x, h/2, z); tr.rotation.z = lean;
       const tx = x - Math.sin(lean) * h / 2 * 2 * 0.5, ty = h - 0.1; for (let k = 0; k < 6; k++){ const l = put(new T.BoxGeometry(3, 0.08, 0.6), lam(0x2e9d4a), tx, ty, z); l.rotation.y = k / 6 * Math.PI * 2; l.rotation.z = -0.35; l.translateX(1.3); } });
-    many(16, (x, z) => { put(new T.CylinderGeometry(0.06, 0.06, 2.6, 6), lam(0xdddddd), x, 1.3, z); put(new T.ConeGeometry(1.6, 0.8, 12), lam([0xe25d5d, 0x2f6fde, 0xf2c94c][Math.floor(R()*3)]), x, 2.7, z); }, W + 3, 40);
+    many(16, (x, z) => { solid(x, z, 0.35); put(new T.CylinderGeometry(0.06, 0.06, 2.6, 6), lam(0xdddddd), x, 1.3, z); put(new T.ConeGeometry(1.6, 0.8, 12), lam([0xe25d5d, 0x2f6fde, 0xf2c94c][Math.floor(R()*3)]), x, 2.7, z); }, W + 3, 40);
     hills([0x9bd26e, 0x86c35e]);
   }
   if (t === "city"){
-    many(120, (x, z) => { const w = 5 + R()*6, d = 5 + R()*6, h = 6 + R()*26; const b = put(new T.BoxGeometry(w, h, d), lam([0xd7dde5, 0xc9b79c, 0x9fb3c8, 0xe6c3a6, 0xb8c4b0][Math.floor(R()*5)]), x, h/2, z); b.receiveShadow = true;
+    many(120, (x, z) => { const w = 5 + R()*6, d = 5 + R()*6, h = 6 + R()*26; solidBox(x, z, w/2, d/2); const b = put(new T.BoxGeometry(w, h, d), lam([0xd7dde5, 0xc9b79c, 0x9fb3c8, 0xe6c3a6, 0xb8c4b0][Math.floor(R()*5)]), x, h/2, z); b.receiveShadow = true;
       put(new T.BoxGeometry(w*0.7, 0.4, d*0.7), lam(0x666b73), x, h + 0.2, z); }, W + 9, 80);
     for (let i = 20; i < N; i += 45) for (const s of [-1, 1]){ const p = S[i], tn = TAN[i], x = p.x - tn.z * s * (W/2 + 2.2), z = p.z + tn.x * s * (W/2 + 2.2);
-      put(new T.CylinderGeometry(0.1, 0.12, 5, 8), lam(0x3a3f48), x, 2.5, z); put(new T.SphereGeometry(0.35, 10, 8), glow(0xfff2b3, 0.6), x, 5.1, z); }
+      solid(x, z, 0.3); put(new T.CylinderGeometry(0.1, 0.12, 5, 8), lam(0x3a3f48), x, 2.5, z); put(new T.SphereGeometry(0.35, 10, 8), glow(0xfff2b3, 0.6), x, 5.1, z); }
   }
   if (t === "candy"){
     const cc = [0xff6fa8, 0x7ad3ff, 0xffd166, 0x9b6bff, 0x6ee7b7, 0xff9f68];
-    many(80, (x, z) => { const h = 3 + R()*3; put(new T.CylinderGeometry(0.15, 0.15, h, 8), lam(0xffffff), x, h/2, z); const c = put(new T.CylinderGeometry(1.4, 1.4, 0.35, 20), lam(cc[Math.floor(R()*6)]), x, h + 1.2, z); c.rotation.x = Math.PI/2; c.rotation.z = R() * 3; });
-    many(70, (x, z) => { const r = 0.8 + R()*1.2; put(new T.SphereGeometry(r, 16, 10, 0, Math.PI*2, 0, Math.PI/2), lam(cc[Math.floor(R()*6)]), x, 0, z); });
+    many(80, (x, z) => { solid(x, z, 0.3); const h = 3 + R()*3; put(new T.CylinderGeometry(0.15, 0.15, h, 8), lam(0xffffff), x, h/2, z); const c = put(new T.CylinderGeometry(1.4, 1.4, 0.35, 20), lam(cc[Math.floor(R()*6)]), x, h + 1.2, z); c.rotation.x = Math.PI/2; c.rotation.z = R() * 3; });
+    many(70, (x, z) => { const r = 0.8 + R()*1.2; solid(x, z, r); put(new T.SphereGeometry(r, 16, 10, 0, Math.PI*2, 0, Math.PI/2), lam(cc[Math.floor(R()*6)]), x, 0, z); });
     hills([0xffb3d9, 0xc8a8ff, 0xa8e6ff]);
   }
   if (t === "moon"){
     skyStars();
     put(new T.SphereGeometry(40, 32, 20), new T.MeshBasicMaterial({ color:0x3b82f6, fog:false }), maxX + 260, 160, minZ - 300, false);
-    many(60, (x, z) => { const r = 2 + R()*5; const ring = put(new T.TorusGeometry(r, r*0.22, 8, 24), lam(0x8d8d94), x, 0, z, false); ring.rotation.x = Math.PI/2; ring.scale.z = 0.5;
+    many(60, (x, z) => { const r = 2 + R()*5; solid(x, z, r * 1.2); const ring = put(new T.TorusGeometry(r, r*0.22, 8, 24), lam(0x8d8d94), x, 0, z, false); ring.rotation.x = Math.PI/2; ring.scale.z = 0.5;
       const pit = put(new T.CircleGeometry(r, 24), lam(0x7d7d84), x, 0.05, z, false); pit.rotation.x = -Math.PI/2; });
     many(40, (x, z) => rock(x, z, 0x8a8a90)); hills([0x8f8f96, 0x9c9ca3]);
   }
@@ -512,7 +515,7 @@ function buildTrack(ti){
     many(40, (x, z) => { const m = put(new T.SphereGeometry(1, 12, 8, 0, Math.PI*2, 0, Math.PI/2), lam([0xe8762b, 0xd94f30][Math.floor(R()*2)]), x, 0, z, false); m.scale.y = 0.4; }); hills([0x9aa652, 0xb38b3e]); }
   if (t === "volcano"){
     const cx = (minX + maxX)/2, cz = (minZ + maxZ)/2;
-    put(new T.CylinderGeometry(10, 42, 40, 32), lam(0x3b2b25), cx, 20, cz);
+    put(new T.CylinderGeometry(10, 42, 40, 32), lam(0x3b2b25), cx, 20, cz); solid(cx, cz, 42);
     put(new T.CylinderGeometry(9, 9, 1, 32), glow(0xff5a1a, 1.2), cx, 40.2, cz, false);
     many(30, (x, z) => { const p = put(new T.CircleGeometry(2 + R()*3, 20), glow(0xff6a1a, 0.9), x, 0.05, z, false); p.rotation.x = -Math.PI/2; }, W + 6, 90);
     many(70, (x, z) => rock(x, z, [0x2a2220, 0x4a3a33][Math.floor(R()*2)], 1.4)); hills([0x5a4038, 0x4a352f]);
@@ -522,7 +525,7 @@ function buildTrack(ti){
     put(new T.SphereGeometry(14, 24, 16), new T.MeshBasicMaterial({ color:0xfff7d6, fog:false }), maxX + 120, 140, minZ - 200, false);
     many(150, (x, z, k) => pine(x, z, [0x1f4d2a, 0x173d21][k % 2]));
     for (let i = 15; i < N; i += 32){ const s = (i / 32) % 2 ? 1 : -1, p = S[i], tn = TAN[i], x = p.x - tn.z * s * (W/2 + 2), z = p.z + tn.x * s * (W/2 + 2);
-      put(new T.CylinderGeometry(0.1, 0.12, 4.5, 8), lam(0x2a2f38), x, 2.25, z); put(new T.SphereGeometry(0.4, 12, 8), glow(0xffe08a, 1.5), x, 4.6, z, false);
+      solid(x, z, 0.3); put(new T.CylinderGeometry(0.1, 0.12, 4.5, 8), lam(0x2a2f38), x, 2.25, z); put(new T.SphereGeometry(0.4, 12, 8), glow(0xffe08a, 1.5), x, 4.6, z, false);
       const pool = put(new T.CircleGeometry(3, 20), new T.MeshBasicMaterial({ color:0xffe08a, transparent:true, opacity:0.18 }), x, 0.06, z, false); pool.rotation.x = -Math.PI/2; }
     hills([0x23452a, 0x1c3a23]);
   }
@@ -531,7 +534,7 @@ function buildTrack(ti){
   const tex = draw => { const c = document.createElement("canvas"); c.width = 512; c.height = 64; draw(c.getContext("2d")); const tx = new T.CanvasTexture(c); tx.colorSpace = T.SRGBColorSpace; return tx; };
   const gate = (i, color, label) => {
     const p = S[i], tn = TAN[i], nx = -tn.z, nz = tn.x, g = new T.Group(), mat = lam(color);
-    for (const s of [-1, 1]){ const post = new T.Mesh(new T.BoxGeometry(0.8, 8, 0.8), mat); post.position.set(nx*s*(W/2+3.5), 4, nz*s*(W/2+3.5)); post.castShadow = true; g.add(post); }
+    for (const s of [-1, 1]){ solid(p.x + nx*s*(W/2+3.5), p.z + nz*s*(W/2+3.5), 0.55); const post = new T.Mesh(new T.BoxGeometry(0.8, 8, 0.8), mat); post.position.set(nx*s*(W/2+3.5), 4, nz*s*(W/2+3.5)); post.castShadow = true; g.add(post); }
     const top = new T.Mesh(new T.BoxGeometry(W + 7.8, 1.6, 0.6), label ? new T.MeshBasicMaterial({ map:label }) : mat);
     top.position.y = 8; top.rotation.y = Math.atan2(nx, nz) - Math.PI/2; top.castShadow = true; g.add(top);
     g.position.set(p.x, 0, p.z); world.add(g);
@@ -564,6 +567,15 @@ function buildTrack(ti){
 }
 
 /* Närmaste punkt på vägen, sökt nära där roboten var senast (så man inte kan "hoppa" mellan vägbitar) */
+const BOT_R = 0.9;
+function blocked(x, z){
+  for (const o of G.solids){
+    if (o.r != null){ const dx = o.x - x, dz = o.z - z, rr = o.r + BOT_R; if (dx*dx + dz*dz < rr*rr) return true; }
+    else { const cx = Math.max(o.x - o.hw, Math.min(x, o.x + o.hw)), cz = Math.max(o.z - o.hd, Math.min(z, o.z + o.hd));
+      if ((cx - x)**2 + (cz - z)**2 < BOT_R*BOT_R) return true; }
+  }
+  return false;
+}
 function nearLocal(x, z, from){
   const a = Math.max(0, from - 60), b = Math.min(G.N, from + 120);
   let best = 1e9, bi = from;
@@ -654,11 +666,17 @@ function loop(now){
     if (!fwd && !back) b.v *= Math.pow(0.25, dt);
     if (!onRoad && Math.abs(b.v) > max) b.v *= Math.pow(0.05, dt);
     b.v = Math.max(-8, Math.min(20, b.v));
-    b.h += turn * dt * (1.4 + Math.min(1, Math.abs(b.v)/8)) * (b.v < -0.5 ? -1 : 1);
+    b.h += turn * dt * 0.7 * (1.4 + Math.min(1, Math.abs(b.v)/8)) * (b.v < -0.5 ? -1 : 1);  // 0.7 = styrningen 30 % långsammare
     let nx = b.x + Math.sin(b.h) * b.v * dt, nz = b.z + Math.cos(b.h) * b.v * dt;
     const nn = nearLocal(nx, nz, b.idx);
     if (nn.d > W/2 + 14){ const p = G.S[nn.i]; nx += (p.x - nx) * 0.1; nz += (p.z - nz) * 0.1; b.v *= 0.5; flash("Håll dig nära vägen!"); }
-    b.x = nx; b.z = nz; b.idx = nn.i;
+    // Krock mot fasta saker: roboten fastnar och måste backa loss
+    if (blocked(nx, nz)){
+      nx = b.x; nz = b.z; b.v = 0;
+      if (!b.stuck) flash("Krock! Backa och styr runt.");
+      b.stuck = true;
+    } else b.stuck = false;
+    b.x = nx; b.z = nz; b.idx = nearLocal(nx, nz, b.idx).i;
     b.prog = Math.max(b.prog, n.i);
     for (const c of G.cones){
       if (!c.hit && Math.hypot(c.x - b.x, c.z - b.z) < 1.3){
